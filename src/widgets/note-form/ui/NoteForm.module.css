@@ -6,6 +6,7 @@
 /* form */
 .form {
 	right: 0;
+	bottom: var(--visual-viewport-bottom-offset, 0);
 	left: 0;
 	z-index: 240;
 	max-width: var(--app-width);

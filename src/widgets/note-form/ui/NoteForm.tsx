@@ -11,6 +11,7 @@ import { useNoteFormStore } from '@features/manage-note';
 import { useNotesStore } from '@entities/note';
 import { useNativeBackClose } from '@shared/lib/dom';
 import { Button, Overlay } from '@shared/ui';
+import { getVisualViewportBottomInset } from '../lib/getVisualViewportBottomInset';
 
 interface Props {
 	habitId?: string;
@@ -18,6 +19,8 @@ interface Props {
 }
 
 const isDev = import.meta.env.DEV;
+// eslint-disable-next-line i18next/no-literal-string -- CSS custom property name, not user-facing text.
+const visualViewportBottomOffset = '--visual-viewport-bottom-offset';
 
 /**
  * Note creation and editing form.
@@ -45,8 +48,48 @@ function NoteForm(props: Props) {
 	useNativeBackClose(isOpen, () => closeForm(isEditMode));
 
 	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const formRef = useRef<HTMLFormElement>(null);
 
-	// FIXME: Delay focus by 50ms to prevent the iOS keyboard from overlapping the form
+	useEffect(() => {
+		if (!isOpen) return;
+
+		const viewport = window.visualViewport;
+		if (!viewport) return;
+
+		const initialBottomInset = Math.max(
+			0,
+			window.innerHeight - viewport.height - viewport.offsetTop
+		);
+		const form = formRef.current;
+
+		const updateBottomInset = () => {
+			const bottomInset = getVisualViewportBottomInset({
+				layoutHeight: window.innerHeight,
+				viewportHeight: viewport.height,
+				offsetTop: viewport.offsetTop,
+				initialBottomInset
+			});
+
+			form?.style.setProperty(
+				visualViewportBottomOffset,
+				String(bottomInset) + 'px'
+			);
+		};
+
+		updateBottomInset();
+		viewport.addEventListener('resize', updateBottomInset);
+		viewport.addEventListener('scroll', updateBottomInset);
+		window.addEventListener('resize', updateBottomInset);
+
+		return () => {
+			viewport.removeEventListener('resize', updateBottomInset);
+			viewport.removeEventListener('scroll', updateBottomInset);
+			window.removeEventListener('resize', updateBottomInset);
+			form?.style.removeProperty(visualViewportBottomOffset);
+		};
+	}, [isOpen]);
+
+	// Focus after the form mounts so the textarea is ready before the keyboard opens.
 	useEffect(() => {
 		if (!isOpen) return;
 
@@ -119,6 +162,7 @@ function NoteForm(props: Props) {
 					{createPortal(
 						<motion.form
 							key='note-form'
+							ref={formRef}
 
 							initial={{ opacity: 0 }}
 							animate={{ opacity: 1 }}
